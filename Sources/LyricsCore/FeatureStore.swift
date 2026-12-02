@@ -17,8 +17,8 @@ public struct FeatureStore: Sendable {
         if features.tempo == nil { features.tempo = try? await deezerTempo(track) }
         features = features.checked
 
-        // Do not cache a total miss, so it is asked again next time.
-        if features != SongFeatures() { DiskCache.write(features, to: file) }
+        // Cache only once a tempo is known, so a missing tempo is asked again next time.
+        if features.tempo != nil { DiskCache.write(features, to: file) }
         return features
     }
 
