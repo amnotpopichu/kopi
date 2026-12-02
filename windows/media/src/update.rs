@@ -25,8 +25,31 @@ pub fn numbers(version: &str) -> Option<[u32; 3]> {
     parts.next().is_none().then_some(found)
 }
 
+/// A downloaded installer and the fingerprint it was checked against.
+pub struct Installer {
+    path: PathBuf,
+    sha256: String,
+}
+
+impl Installer {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Reads the file again, just before it is run, and fails if it no longer has the fingerprint.
+    /// The folder is user-writable, so this narrows the window in which the file could be replaced.
+    pub fn check(&self) -> Result<(), String> {
+        let bytes = std::fs::read(&self.path).map_err(|error| error.to_string())?;
+        if hex(&Sha256::digest(&bytes)) == self.sha256 {
+            Ok(())
+        } else {
+            Err("The installer changed after it was downloaded, so it was not run.".into())
+        }
+    }
+}
+
 /// The installer for `version`, saved in `folder`. Fails unless its fingerprint matches.
-pub fn fetch(version: &str, folder: &Path) -> Result<PathBuf, String> {
+pub fn fetch(version: &str, folder: &Path) -> Result<Installer, String> {
     numbers(version).ok_or("That is not a version number.")?;
     let name = format!("kopi_{version}_x64-setup.exe");
     let release = crate::web::text(ureq::get(&format!("{RELEASE}{version}")))?;
@@ -50,7 +73,7 @@ pub fn fetch(version: &str, folder: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
     let file = folder.join(name);
     std::fs::write(&file, bytes).map_err(|error| error.to_string())?;
-    Ok(file)
+    Ok(Installer { path: file, sha256: wanted })
 }
 
 /// The SHA-256 GitHub gives for the named file in a release, in small letters.
@@ -83,13 +106,28 @@ mod tests {
         assert_eq!(fingerprint(r#"{"assets":[{"name":"kopi.exe","digest":null}]}"#, "kopi.exe"), None);
     }
 
+    /// An installer changed after its download is refused, and an untouched one still passes.
+    #[test]
+    fn an_installer_changed_after_download_is_not_run() {
+        let folder = std::env::temp_dir().join(format!("kopi-check-test-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a test folder");
+        let file = folder.join("setup.exe");
+        std::fs::write(&file, b"installer bytes").expect("a test file");
+        let installer = Installer { path: file.clone(), sha256: hex(&Sha256::digest(b"installer bytes")) };
+        assert!(installer.check().is_ok());
+        std::fs::write(&file, b"replaced bytes").expect("the file is replaced");
+        assert!(installer.check().is_err());
+        std::fs::remove_dir_all(folder).expect("tidied");
+    }
+
     /// Downloads a published installer, so it only runs when asked for.
     #[test]
     #[ignore]
     fn a_published_installer_passes() {
         let folder = std::env::temp_dir().join("kopi-update-test");
-        let file = fetch("1.0.1", &folder).expect("the 1.0.1 installer");
-        assert!(file.metadata().expect("a file").len() > 1_000_000);
+        let installer = fetch("1.0.1", &folder).expect("the 1.0.1 installer");
+        assert!(installer.path().metadata().expect("a file").len() > 1_000_000);
+        installer.check().expect("unchanged after download");
         std::fs::remove_dir_all(folder).expect("tidied");
     }
 }
