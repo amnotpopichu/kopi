@@ -39,7 +39,10 @@ public struct Release: Equatable, Sendable {
     }
 
     private static func numbers(_ version: String) -> [Int]? {
-        let parts = version.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false).map { part -> Int? in
+            guard !part.isEmpty, part.allSatisfy({ ("0"..."9").contains($0) }) else { return nil }
+            return Int(part)
+        }
         return parts.count == 3 && parts.allSatisfy { $0 != nil } ? parts.compactMap { $0 } : nil
     }
 
