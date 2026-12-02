@@ -18,7 +18,7 @@ import { ready } from '../ui/core/maps.js';
 import { MAP_FILES } from '../ui/core/place-list.js';
 import { STEPS, playerLine } from '../ui/core/tour.js';
 import { stateOf, advice, report } from '../ui/core/players.js';
-import { parseYRC, parseTTML, matches, withoutCredits } from '../ui/core/words.js';
+import { parseYRC, parseTTML, matches, withoutCredits, clockSeconds } from '../ui/core/words.js';
 import { bestLyrics } from '../ui/core/sources.js';
 import { tapSession } from '../ui/core/tap.js';
 import { tempoOf, pulse as tempoPulse } from '../ui/core/features.js';
@@ -555,4 +555,9 @@ test('a missing album is left out of the LRCLIB request', async () => {
   const request = async url => { asked.push(url); return { status: 404 }; };
   await lyricsFor({ title: 'a', artist: 'b', duration: 10 }, request);
   assert.ok(asked.length > 0 && asked.every(url => !url.includes('undefined')), asked.join('\n'));
+});
+
+test('an overflowing clock time is refused rather than read as infinity', () => {
+  assert.equal(clockSeconds('1e308:1e308'), null);
+  assert.equal(clockSeconds('01:12.500'), 72.5);
 });

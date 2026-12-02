@@ -72,7 +72,8 @@ export function clockSeconds(text) {
     if (!Number.isFinite(value)) return null;
     total = total * 60 + value;
   }
-  return total;
+  // Each part can be finite while the running total overflows to infinity.
+  return Number.isFinite(total) ? total : null;
 }
 
 // An unclosed comment runs to the end of the text, as XML would have it, and is read in one pass.
