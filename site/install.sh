@@ -19,7 +19,7 @@ main() {
   (( major > 14 || (major == 14 && minor >= 2) )) || fail "kopi needs macOS 14.2 or later; this is $os."
 
   local release
-  release=$(curl -fsSL -H "Accept: application/vnd.github+json" \
+  release=$(curl -fsSL --max-time 30 -H "Accept: application/vnd.github+json" \
     "https://api.github.com/repos/$repo/releases/latest") || fail "could not reach GitHub. Try again."
   local url="" digest=""
   # The first disk image and its own checksum, read as JSON with the tool macOS includes.
@@ -64,9 +64,19 @@ main() {
   # The process is named Kopi, and the match is case-sensitive. A trial install leaves it alone.
   if [[ -z ${KOPI_DEST:-} ]] && pkill -x Kopi 2>/dev/null; then
     repeat 50; do pgrep -x Kopi >/dev/null || break; sleep 0.1; done
+    if pgrep -x Kopi >/dev/null; then
+      rm -rf "$dest/Kopi.app.new"
+      fail "kopi is still running. Quit it and try again."
+    fi
   fi
-  rm -rf "$dest/Kopi.app"
-  mv "$dest/Kopi.app.new" "$dest/Kopi.app"
+  # The old app moves aside first, so a failed move puts it back rather than leaving no app at all.
+  rm -rf "$dest/Kopi.app.old"
+  [[ -e $dest/Kopi.app ]] && mv "$dest/Kopi.app" "$dest/Kopi.app.old"
+  if ! mv "$dest/Kopi.app.new" "$dest/Kopi.app"; then
+    [[ -e $dest/Kopi.app.old ]] && mv "$dest/Kopi.app.old" "$dest/Kopi.app"
+    fail "could not install into $dest."
+  fi
+  rm -rf "$dest/Kopi.app.old"
   print "Installed $dest/Kopi.app"
   [[ -n ${KOPI_DEST:-} ]] || open "$dest/Kopi.app"
 }

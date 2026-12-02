@@ -36,11 +36,13 @@ if [[ -d Sources/Lyrics ]] && ls Sources/Lyrics/*.swift >/dev/null 2>&1; then
   cp assets/Kopi.icns assets/MenuBar.png $app/Contents/Resources/
   # macOS ties permissions to the signature. An ad-hoc signature changes with every build, so
   # permissions are asked again. A certificate named "Lyrics Dev" keeps them across builds.
-  if security find-identity -p codesigning | grep -q '"Lyrics Dev"'; then
+  # The listing is read whole, so a pipe closed early cannot fail the check under pipefail.
+  identities=$(security find-identity -p codesigning 2>/dev/null || true)
+  if [[ $identities == *'"Lyrics Dev"'* ]]; then
     codesign --force --sign "Lyrics Dev" $app
   else
     codesign --force --sign - $app
-    print "note: ad-hoc signed; macOS will ask for permissions again (docs/RESEARCH.md)"
+    print "note: ad-hoc signed; macOS will ask for permissions again"
   fi
   echo "built $app"
 fi
