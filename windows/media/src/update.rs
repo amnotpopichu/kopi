@@ -88,7 +88,11 @@ pub fn fetch(version: &str, folder: &Path) -> Result<Installer, String> {
     let signature = if PUBLIC_KEY_HEX.is_empty() {
         None
     } else {
-        Some(download(&format!("{DOWNLOAD}{version}/{name}.sig"), SIGNATURE_LARGEST)?)
+        // A missing .sig is reported as such, rather than as a raw HTTP error.
+        Some(
+            download(&format!("{DOWNLOAD}{version}/{name}.sig"), SIGNATURE_LARGEST)
+                .map_err(|_| "This release has no signature, so it was not run.".to_string())?,
+        )
     };
     verify_signature(PUBLIC_KEY_HEX, &bytes, signature.as_deref())?;
 
