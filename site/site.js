@@ -53,11 +53,16 @@ copy.addEventListener("click", async () => {
 
 if (/Windows/.test(navigator.userAgent)) document.documentElement.classList.add("for-windows");
 
-// Points the buttons straight at the newest disk image; without this they open the release page.
-fetch("https://api.github.com/repos/amnotpopichu/kopi/releases/latest")
+fetch("https://api.github.com/repos/amnotpopichu/kopi/releases?per_page=10")
   .then((response) => (response.ok ? response.json() : Promise.reject()))
-  .then((release) => {
-    const image = release.assets.find((asset) => asset.name.endsWith(".dmg"));
+  .then((releases) => {
+    // Newest release that actually ships a disk image (skips Windows-only releases).
+    let release, image;
+    for (const candidate of releases) {
+      if (candidate.draft || candidate.prerelease) continue;
+      const dmg = candidate.assets.find((asset) => asset.name.endsWith(".dmg"));
+      if (dmg) { release = candidate; image = dmg; break; }
+    }
     if (!image) return;
     document.querySelectorAll(".download").forEach((link) => { link.href = image.browser_download_url; });
     document.querySelectorAll(".need").forEach((note) => {
