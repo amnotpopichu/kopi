@@ -32,8 +32,10 @@ ima be real i used claude for this and im a hardware guy but ill explain it to t
 Or install from Terminal
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/amnotpopichu/kopi/main/site/install.sh | zsh
+( script=$(mktemp "${TMPDIR:-/tmp}/kopi-install.XXXXXX") && trap 'rm -f -- "$script"' EXIT && curl -fsSLo "$script" https://raw.githubusercontent.com/amnotpopichu/kopi/6d142d9a88112dc3f46a53450205a40e932dbb74/site/install.sh && printf '%s  %s\n' 4edbb6c96366994372d54c478461027cdd17f3e92ededcaa6a8f461911e1eaf9 "$script" | shasum -a 256 -c && zsh "$script" )
 ```
+
+The command downloads the script from commit `6d142d9` to a temporary file. The script runs only if its SHA-256 is `4edbb6c96366994372d54c478461027cdd17f3e92ededcaa6a8f461911e1eaf9`. Update both when the installer changes.
 
 ### Windows 10 or 11 (early test)
 
